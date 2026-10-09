@@ -40,7 +40,6 @@ ODM 研发测试会持续积累 SOP、历史缺陷、日志规范和复盘记录
 该阶段不计入样本统计，也不参与总纲归纳。
 
 专家完成复盘并保存后，工单关闭，并转为“已沉淀的工单复盘”策略样本。
-
 ## 架构流程
 
 ```mermaid
@@ -56,6 +55,45 @@ flowchart TD
     H -- 是 --> I[Replan：修订未完成步骤]
     I --> D
     H -- 否 --> J[升级测试专家]
+```
+
+### 一次顺利收尾的时序
+
+下图展开了一次“证据足够、正常收尾”的 Agent Run：工具每次执行后的结果都会作为 Observation 回填，模型共调用 4 次。
+
+```mermaid
+sequenceDiagram
+    participant U as 用户
+    participant R as Agent Runtime
+    participant P as Planner 大模型
+    participant T1 as 策略召回工具
+    participant T2 as SOP / 缺陷工具
+    participant M as 决策 / 收尾大模型
+    participant G as Final Guard
+
+    U->>R: 问题：X100 出现 E1024 怎么排查？
+
+    R->>P: 调用 1：生成初始多步 Plan
+    P-->>R: Plan：策略召回 → 补证据 → conclude_or_escalate
+
+    R->>M: 调用 2：当前是“策略召回”步骤，下一步做什么？
+    M-->>R: 调用策略召回工具
+    R->>T1: recall_troubleshooting_strategy()
+    T1-->>R: 返回专家策略 / 未命中
+    Note over R: 将工具结果作为 Observation 回填上下文
+
+    R->>M: 调用 3：当前是“补证据”步骤，下一步做什么？
+    M-->>R: 调用 SOP、历史缺陷检索
+    R->>T2: test_sop_search() / defect_case_search()
+    T2-->>R: 返回 SOP、历史缺陷证据
+    Note over R: 将证据 Observation 回填上下文
+
+    R->>M: 调用 4：当前是 conclude_or_escalate 收尾步骤
+    M-->>R: 输出 final：基于证据的排障建议
+
+    R->>G: Final Guard 检查这次 final
+    G-->>R: 通过：召回完成、必要证据未阻塞、已在收尾步骤
+    R-->>U: 返回最终答复
 ```
 
 ## Demo Screenshots
